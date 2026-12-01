@@ -62,10 +62,10 @@ class Substitutable a where
 instance Substitutable ExType where
     applySubst Empty a = a
     applySubst (RevComp (s, eT) rest) t = 
-        case applySubst rest t of
+        case t of
             TypeVar v 
-                | v == s -> eT
-            other -> other
+                | v == s -> applySubst rest eT
+            other -> applySubst rest other
 
 -- Lab 2 Task 2.1 end
 
@@ -95,19 +95,17 @@ instance Infer Stmt where
             (exTy, k) -> DS.insert (alphax, exTy) k
     infer (Ret x)           = DS.empty 
     -- Lab 2 Task 2.3
-    infer (While cond b)    = case inferExp cond of
+    infer (While cond b) = case inferExp cond of
         (eT, tC) ->
             let bC = infer b
                 loopC = DS.singleton (eT, MonoType BoolTy)
             in loopC `DS.union` tC `DS.union` bC
-
-    infer (If cond th el)   = case inferExp cond of
+    infer (If cond th el) = case inferExp cond of
         (eT, tC) ->
             let thC = infer th
-                condC = DS.singleton (eT, MonoType BoolTy)
                 elC = infer el
+                condC = DS.singleton (eT, MonoType BoolTy)
             in tC `DS.union` thC `DS.union` condC `DS.union` elC
-
     -- Lab 2 Task 2.3 end 
 
 

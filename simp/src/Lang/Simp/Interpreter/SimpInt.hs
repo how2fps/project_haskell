@@ -69,7 +69,7 @@ instance Evaluable Stmt where
     eval dlt (If cond th el) = do
         c <- evalExp dlt cond
         case c of
-            IntConst _      -> Left "int expression found in the while condition position."
+            IntConst _      -> Left "int expression found in the if condition position."
             BoolConst b
                 | b         -> eval dlt th
                 | otherwise -> eval dlt el
@@ -78,9 +78,9 @@ instance Evaluable Stmt where
     eval dlt (While cond s) = do
         c <- evalExp dlt cond
         case c of
-            IntConst _      -> Left "int expression found in the if condition position."
+            IntConst _      -> Left "int expression found in the while condition position."
             BoolConst b
-                | b         -> case eval dlt s of
+                | b -> case eval dlt s of
                     Left err -> Left err
                     Right dlt2 -> eval dlt2 (While cond s)
                 | otherwise -> Right dlt
