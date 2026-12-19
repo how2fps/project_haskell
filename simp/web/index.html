@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!-- Lab 3 Task 4: web front end for the Simp compiler (served by web/Server.hs) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simp Playground</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #1d2330; --muted: #6b7280; --border: #dfe2e8;
+    --accent: #3b6ff5; --accent-hover: #2c5ce0;
+    --editor-bg: #1e222b; --editor-text: #e6e9ef; --editor-muted: #7d8590;
+    --ok-bg: #eaf7ef; --ok-text: #136c35; --err-bg: #fdecec; --err-text: #a40000;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+
+  /* header bar */
+  header { background: var(--editor-bg); color: #fff; padding: 0.9rem 1.5rem; display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.01em; }
+  header .tag { color: var(--editor-muted); font-size: 0.9rem; }
+  header .pipeline { margin-left: auto; color: var(--editor-muted); font-size: 0.8rem; font-family: ui-monospace, Menlo, monospace; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1.5rem 2rem; }
+
+  /* toolbar: each label stays next to its control, the whole bar wraps nicely */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 0.8rem 1.4rem; align-items: center; margin-bottom: 1rem; }
+  .field { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
+  .field label { font-weight: 600; font-size: 0.9rem; }
+  select, input { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); }
+  input[type=number] { width: 6.5rem; }
+  button { font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.45rem 1.1rem; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:hover { background: var(--accent-hover); }
+  .hint { color: var(--muted); font-size: 0.8rem; }
+  kbd { font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; background: var(--card); }
+
+  /* two panels side by side, stacked on narrow screens */
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 760px) {
+    .panels { grid-template-columns: 1fr; }
+    textarea, pre { height: 220px; }
+    header .pipeline { margin-left: 0; }
+  }
+  .panel { display: flex; flex-direction: column; min-width: 0; }
+  .panel-title { font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem; display: flex; justify-content: space-between; }
+  .panel-title span { color: var(--muted); font-weight: 400; }
+  textarea, pre {
+    font-family: ui-monospace, Menlo, monospace; font-size: 14px; line-height: 1.5;
+    background: var(--editor-bg); color: var(--editor-text);
+    border: 1px solid #2c313c; border-radius: 8px; padding: 0.8rem; margin: 0;
+    height: 340px; tab-size: 3;
+  }
+  textarea { resize: vertical; outline: none; caret-color: #fff; }
+  textarea:focus { border-color: var(--accent); }
+  pre { overflow: auto; white-space: pre; }
+  pre.placeholder { color: var(--editor-muted); white-space: pre-wrap; }
+  pre .lbl { color: #7aa2f7; }
+
+  /* result box */
+  h2 { font-size: 1rem; margin: 1.3rem 0 0.5rem; }
+  #result { padding: 0.8rem 1rem; border-radius: 8px; background: var(--card); border: 1px solid var(--border); min-height: 2.8rem; white-space: pre-wrap; }
+  #result.ok { background: var(--ok-bg); border-color: #bfe5cc; color: var(--ok-text); }
+  #result.err { background: var(--err-bg); border-color: #f3c2c2; color: var(--err-text); }
+  #result .value { font-family: ui-monospace, Menlo, monospace; font-size: 1.15rem; font-weight: 700; }
+  #result .meta { color: var(--muted); font-size: 0.85rem; margin-left: 0.8rem; }
+  #result .kind { font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Simp Playground</h1>
+  <span class="tag">compile Simp to WebAssembly and run it in your browser</span>
+  <span class="pipeline">source → lex → parse → typecheck → pseudo assembly → wasm</span>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="field">
+      <label for="example">Example</label>
+      <select id="example"></select>
+    </div>
+    <div class="field">
+      <label for="input">input =</label>
+      <input id="input" type="number" value="10">
+    </div>
+    <div class="field">
+      <button id="run">Compile &amp; Run</button>
+      <span class="hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></span>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <label class="panel-title" for="src">Simp source</label>
+      <textarea id="src" spellcheck="false"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Pseudo Assembly (IR) <span id="irInfo"></span></div>
+      <pre id="ir" class="placeholder">Run a program to see the IR the compiler generates.</pre>
+    </div>
+  </div>
+
+  <h2>Result</h2>
+  <div id="result"></div>
+</main>
+
+<script>
+const examples = {
+  "sum 0..input-1": "x = input;\ns = 0;\nc = 0;\nwhile c < x {\n   s = c + s;\n   c = c + 1;\n}\nreturn s;",
+  "fibonacci": "x = input;\nf = 0;\ns = 1;\nc = 0;\nt = 0;\nwhile c < x {\n   t = f;\n   f = s;\n   s = t + f;\n   c = c + 1;\n}\nreturn f;",
+  "absolute difference from 10": "x = input;\ny = 10;\nif x < y {\n   r = y - x;\n} else {\n   r = x - y;\n}\nreturn r;",
+  "type error (on purpose)": "x = input;\ny = true;\nz = x + y;\nreturn z;"
+};
+const sel = document.getElementById("example");
+const src = document.getElementById("src");
+const result = document.getElementById("result");
+const ir = document.getElementById("ir");
+const irInfo = document.getElementById("irInfo");
+for (const name of Object.keys(examples)) sel.add(new Option(name, name));
+sel.onchange = () => { src.value = examples[sel.value]; };
+src.value = examples[sel.value];
+
+// make the compiler's error messages easier to read
+function friendlyError(msg) {
+  msg = msg.trim().replace(/^error:\s*/i, "");
+  const names = { IntTy: "int", BoolTy: "bool" };
+  const unify = msg.match(/unable to unify MonoType (\w+) with MonoType (\w+)/);
+  if (unify) {
+    const a = names[unify[1]] || unify[1], b = names[unify[2]] || unify[2];
+    return ["Type error", `a value of type ${a} is used where ${b} is needed (or the other way round).`];
+  }
+  if (/lexing failed/i.test(msg)) return ["Lexing error", msg];
+  if (/parsing failed|expecting|unsatisfied predicate/i.test(msg)) return ["Syntax error", msg];
+  return ["Compile error", msg];
+}
+
+function showError(kind, msg) {
+  result.className = "err";
+  result.innerHTML = "";
+  const k = document.createElement("span"); k.className = "kind"; k.textContent = kind + ": ";
+  result.append(k, msg);
+}
+
+// show the IR with the labels coloured
+function showIr(text) {
+  ir.className = "";
+  ir.innerHTML = "";
+  const lines = text.trimEnd().split("\n");
+  for (const line of lines) {
+    const m = line.match(/^(\d+:)(.*)$/);
+    if (m) {
+      const l = document.createElement("span"); l.className = "lbl"; l.textContent = m[1].padStart(4);
+      ir.append(l, m[2] + "\n");
+    } else ir.append(line + "\n");
+  }
+  irInfo.textContent = `${lines.length} instructions`;
+}
+
+// 1. send the source to the server, 2. get back a wasm binary, 3. run it here
+async function compileAndRun() {
+  result.className = ""; result.textContent = "Compiling...";
+  // the IR comes from the server too, fetch it at the same time
+  const [res, irRes] = await Promise.all([
+    fetch("/compile", { method: "POST", body: src.value }),
+    fetch("/ir", { method: "POST", body: src.value })
+  ]);
+  if (!res.ok) {
+    const [kind, msg] = friendlyError(await res.text());
+    showError(kind, msg);
+    ir.className = "placeholder"; ir.textContent = "No IR: the program did not compile."; irInfo.textContent = "";
+    return;
+  }
+  showIr(await irRes.text());
+  const bytes = await res.arrayBuffer();
+  try {
+    const { instance } = await WebAssembly.instantiate(bytes);
+    const input = parseInt(document.getElementById("input").value, 10) || 0;
+    const t0 = performance.now();
+    const value = instance.exports.main(input);
+    const ms = (performance.now() - t0).toFixed(2);
+    result.className = "ok";
+    result.innerHTML = "";
+    const v = document.createElement("span"); v.className = "value"; v.textContent = `main(${input}) = ${value}`;
+    const meta = document.createElement("span"); meta.className = "meta"; meta.textContent = `wasm module: ${bytes.byteLength} bytes · ran in ${ms} ms`;
+    result.append(v, meta);
+  } catch (e) {
+    showError("Runtime error", String(e));
+  }
+}
+
+document.getElementById("run").onclick = compileAndRun;
+
+// Ctrl+Enter (or Cmd+Enter on a mac) runs the program, Tab inserts spaces in the editor
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); compileAndRun(); }
+});
+src.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    src.setRangeText("   ", src.selectionStart, src.selectionEnd, "end");
+  }
+});
+</script>
+</body>
+</html>

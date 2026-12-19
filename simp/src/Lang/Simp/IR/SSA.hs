@@ -48,13 +48,26 @@ insertPhis pa dft g =
         labelsModdedVars = map modVars pa
         -- Lab 3 Task 1.2 TODO 
         e :: E
-        e = undefined -- fixme
+        e =
+            let -- 1. flip labelsModdedVars around: variable -> labels where it is assigned
+                varLabels :: DM.Map String [Label]
+                varLabels = DM.fromListWith (++) (concatMap (\(l, vs) -> map (\v -> (v, [l])) vs) labelsModdedVars)
+                -- 2. variable v needs a phi at every label in DF+(labels where v is assigned)
+                phiLabels :: [(Label, [String])]
+                phiLabels = concatMap (\(v, ls) -> map (\l -> (l, [v])) (dfp dft ls)) (DM.toList varLabels)
+                -- 3. group by label: label -> variables needing a phi there (sorted, no duplicates)
+                grouped :: E
+                grouped = DM.fromListWith (++) phiLabels
+            in DM.map (\vs -> sort (nub vs)) grouped
         -- Lab 3 Task 1.2 TODO 
         paWithPhis :: [SSALabeledInstr]
         paWithPhis = map (\ (l,i) -> case DM.lookup l e of
             { Nothing   -> (l, [], i)
             ; Just vars ->
-                let phis = undefined -- fixme
+                -- v = phi(p1:v, p2:v, ...), one operand per predecessor p of l; stem is v itself
+                -- (v gets renamed to v_1, v_2, ... later in convDTree)
+                let preds = sort (predecessors g l)
+                    phis  = map (\v -> PhiAssignment (Temp (AVar v)) (map (\p -> (p, AVar v)) preds) (Temp (AVar v))) vars
                 in (l, phis, i)
             }) pa
         -- Lab 3 Task 1.2 END

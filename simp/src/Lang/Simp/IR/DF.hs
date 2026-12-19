@@ -139,7 +139,7 @@ inOrderTrav (Node v children) = v : concatMap inOrderTrav children
 -- | df local implementation from cytron's lemma 2
 -- | Lab 3 Task 1.1 TODO 
 dfLocal :: Label -> DomTree -> CFG -> [Label]
-dfLocal = undefined -- fixme
+dfLocal x dt g = filter (\y -> not (isChildOf y x dt)) (successors g x)    -- succ(x) that are not x's children in dt
 
 -- | Build Dominance frontier table
 buildDFT :: DomTree -> CFG -> DFTable
@@ -150,7 +150,7 @@ buildDFT dt g = foldl go DM.empty (postOrderTrav dt)
             let local  = dfLocal x dt g
                 -- Lab 3 Task 1.1. TODO
                 dfUp :: Label -> [Label]
-                dfUp = undefined -- fixme
+                dfUp u = filter (\y -> not (isChildOf y x dt)) (fromMaybe [] (DM.lookup u acc))    -- df(u) that are not x's children (df(u) already in acc, post-order)
                 up     = concatMap dfUp (childOf x dt)
             in  DM.insert x (sort (local ++ up)) acc
 -- Lab 3 Task 1.1 end 

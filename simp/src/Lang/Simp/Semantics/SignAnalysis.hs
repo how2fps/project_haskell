@@ -66,7 +66,35 @@ genMonotoneFunction p =
         -- Cohort Problem 10 Exercise 3 TODO 
         -- ^ case l: t <- src1 op src2:  s_l = join(s_l)[t -> join(s_l)(src1) abs(op) join(s_l)(src2)]
         -- ^ other cases: s_l = join(s_l)
-        instrState acc (label, _) = undefined -- fixme     
+        instrState acc (label, IPlus (Temp (AVar t)) s1 s2) = do
+            let joinedPredsStates = joinPredStates label acc
+            sign1 <- getOprSign joinedPredsStates s1      -- join(s_l)(src1)
+            sign2 <- getOprSign joinedPredsStates s2      -- join(s_l)(src2)
+            return (DM.insert label (DM.insert t (absPlus sign1 sign2) joinedPredsStates) acc)
+        instrState acc (label, IMinus (Temp (AVar t)) s1 s2) = do
+            let joinedPredsStates = joinPredStates label acc
+            sign1 <- getOprSign joinedPredsStates s1      -- join(s_l)(src1)
+            sign2 <- getOprSign joinedPredsStates s2      -- join(s_l)(src2)
+            return (DM.insert label (DM.insert t (absMinus sign1 sign2) joinedPredsStates) acc)
+        instrState acc (label, IMult (Temp (AVar t)) s1 s2) = do
+            let joinedPredsStates = joinPredStates label acc
+            sign1 <- getOprSign joinedPredsStates s1      -- join(s_l)(src1)
+            sign2 <- getOprSign joinedPredsStates s2      -- join(s_l)(src2)
+            return (DM.insert label (DM.insert t (absMult sign1 sign2) joinedPredsStates) acc)
+        instrState acc (label, IDEqual (Temp (AVar t)) s1 s2) = do
+            let joinedPredsStates = joinPredStates label acc
+            sign1 <- getOprSign joinedPredsStates s1      -- join(s_l)(src1)
+            sign2 <- getOprSign joinedPredsStates s2      -- join(s_l)(src2)
+            return (DM.insert label (DM.insert t (absDEqual sign1 sign2) joinedPredsStates) acc)
+        instrState acc (label, ILThan (Temp (AVar t)) s1 s2) = do
+            let joinedPredsStates = joinPredStates label acc
+            sign1 <- getOprSign joinedPredsStates s1      -- join(s_l)(src1)
+            sign2 <- getOprSign joinedPredsStates s2      -- join(s_l)(src2)
+            return (DM.insert label (DM.insert t (absLThan sign1 sign2) joinedPredsStates) acc)
+        -- other cases: s_l = join(s_l)
+        instrState acc (label, _) = do
+            let joinedPredsStates = joinPredStates label acc
+            return (DM.insert label joinedPredsStates acc)
         -- Cohort Problem 10 Exercise 3 END 
     in \absEnv -> foldM instrState absEnv p
 
