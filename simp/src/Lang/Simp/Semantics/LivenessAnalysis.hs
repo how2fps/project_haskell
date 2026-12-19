@@ -20,7 +20,7 @@ type AbstractEnv = DM.Map Label AbstractState
 -- Lab 3 Task 2.1 
 -- | join(s) = \sqbigcup_{t \in succ(s)} t
 join :: [AbstractState] -> AbstractState
-join = undefined -- fixme 
+join = DS.unions
 -- Lab 3 Task 2.1 end
 
 
@@ -48,7 +48,55 @@ genMonotoneFunction p =
         -- ^ case l: r <- src1 op src2:  s_l = join(s_l) \cup vars(src1) \cup vars(src2)
         -- ^ case l: ifn t goto l':  s_l = join(s_l) \cup {t}
         -- ^ other cases: s_l = join(s_l)
-        instrState acc (label, instr) = undefined -- fixme 
+        -- case l: r <- src  (e.g. _r_ret <- w):  s_l = join(s_l) \cup vars(src)
+        --   registers are not tracked, but src is still used here (the test expects w live at _r_ret <- w)
+        instrState acc (label, IMove (Regstr r) src) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars src))) acc)
+
+        -- case l: t <- src1 op src2:  s_l = join(s_l) - {t} \cup vars(src1) \cup vars(src2)
+        instrState acc (label, IPlus (Temp (AVar t)) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label ((DS.delete t joinedSuccStates) `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IMinus (Temp (AVar t)) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label ((DS.delete t joinedSuccStates) `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IMult (Temp (AVar t)) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label ((DS.delete t joinedSuccStates) `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IDEqual (Temp (AVar t)) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label ((DS.delete t joinedSuccStates) `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, ILThan (Temp (AVar t)) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label ((DS.delete t joinedSuccStates) `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+
+        -- case l: r <- src1 op src2:  s_l = join(s_l) \cup vars(src1) \cup vars(src2)
+        instrState acc (label, IPlus (Regstr r) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IMinus (Regstr r) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IMult (Regstr r) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, IDEqual (Regstr r) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+        instrState acc (label, ILThan (Regstr r) s1 s2) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars s1 ++ vars s2))) acc)
+
+        -- case l: ifn t goto l':  s_l = join(s_l) \cup {t}
+        instrState acc (label, IIfNot t _) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label (joinedSuccStates `DS.union` (DS.fromList (vars t))) acc)
+
+        -- other cases (ret, goto):  s_l = join(s_l)
+        instrState acc (label, _) = do
+            let joinedSuccStates = joinSuccStates label acc
+            return (DM.insert label joinedSuccStates acc)
         -- Lab 3 Task 2.2 end 
    
     in \absEnv -> foldM instrState absEnv p
