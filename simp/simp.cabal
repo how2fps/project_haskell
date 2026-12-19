@@ -105,3 +105,20 @@ test-suite simp-test
         simp
     build-tool-depends: hspec-discover:hspec-discover
 
+
+-- Lab 3 Task 4: web front end (warp web server). Run with `stack run simp-web`, then open http://localhost:3000
+executable simp-web
+    main-is:          Server.hs
+    build-depends:
+        base >=4.16.0.0,
+        mtl,
+        wasm >= 1.1.2,
+        bytestring,
+        text,
+        containers,
+        wai,
+        warp,
+        http-types,
+        simp
+    hs-source-dirs:   web
+    default-language: Haskell2010
